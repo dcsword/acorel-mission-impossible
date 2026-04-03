@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Quiz Night — Team Edition</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#FFF8F0;--card:#FFF;--text:#2D2A32;--text-light:#7C7882;
+  --easy:#FF6B6B;--easy-bg:#FFF0F0;
+  --medium:#FFB340;--medium-bg:#FFF8EC;
+  --tricky:#A855F7;--tricky-bg:#F5EEFF;
+  --selected:#FBBF24;--selected-bg:#FFFBEB;
+  --correct:#22C55E;--correct-bg:#EDFFF4;
+  --wrong:#EF4444;--wrong-bg:#FFF0F0;
+  --primary:#FF6B6B;
+  --shadow:0 4px 24px rgba(0,0,0,.06);
+  --shadow-lg:0 8px 40px rgba(0,0,0,.10);
+}
+body{font-family:'Nunito',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+h1,h2,h3,.logo,.fredoka{font-family:'Fredoka',sans-serif}
+.screen{display:none;min-height:100vh}.screen.active{display:flex}
+.btn{font-family:'Fredoka',sans-serif;font-size:1.1rem;font-weight:600;border:none;border-radius:16px;padding:14px 32px;cursor:pointer;transition:all .2s;outline:none}
+.btn:active{transform:scale(.97)}
+.btn-primary{background:linear-gradient(135deg,#FF6B6B,#FF8E53);color:#fff;box-shadow:0 4px 16px rgba(255,107,107,.35)}
+.btn-primary:hover{box-shadow:0 6px 24px rgba(255,107,107,.5);transform:translateY(-1px)}
+.btn-primary:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.btn-secondary{background:#fff;color:var(--text);border:2px solid #E8E5EC}
+.btn-secondary:hover{border-color:#D0CDD6;background:#FAFAFA}
+.badge{font-family:'Fredoka',sans-serif;font-size:.8rem;font-weight:600;padding:4px 14px;border-radius:20px;text-transform:uppercase;letter-spacing:.5px}
+.badge-easy{background:var(--easy-bg);color:var(--easy)}
+.badge-medium{background:var(--medium-bg);color:var(--medium)}
+.badge-tricky{background:var(--tricky-bg);color:var(--tricky)}
+input[type="text"]{font-family:'Nunito',sans-serif;font-size:1.1rem;padding:14px 20px;border:2px solid #E8E5EC;border-radius:14px;outline:none;transition:border-color .2s;width:100%;background:#fff}
+input[type="text"]:focus{border-color:var(--primary)}
+input[type="text"]::placeholder{color:#C0BBC8}
+
+/* HOME */
+#home-screen{flex-direction:column;align-items:center;justify-content:center;gap:40px;padding:40px 20px;text-align:center;position:relative;overflow:hidden}
+#home-screen::before{content:'';position:absolute;top:-120px;right:-120px;width:400px;height:400px;background:radial-gradient(circle,rgba(255,107,107,.12) 0%,transparent 70%);border-radius:50%}
+#home-screen::after{content:'';position:absolute;bottom:-100px;left:-100px;width:350px;height:350px;background:radial-gradient(circle,rgba(168,85,247,.10) 0%,transparent 70%);border-radius:50%}
+.home-logo{font-size:3.2rem;font-weight:700;background:linear-gradient(135deg,#FF6B6B,#A855F7);-webkit-background-clip:text;-webkit-text-fill-color:transparent;position:relative}
+.home-logo span{display:block;font-family:'Nunito',sans-serif;font-size:1rem;font-weight:600;-webkit-text-fill-color:var(--text-light);margin-top:4px}
+.home-actions,.join-form{display:flex;flex-direction:column;gap:16px;width:100%;max-width:340px;position:relative;z-index:1}
+.home-actions .btn{width:100%;font-size:1.2rem;padding:18px 32px}
+.home-or{font-size:.9rem;color:var(--text-light);font-weight:600;text-transform:uppercase;letter-spacing:1px}
+
+/* LOBBY */
+#lobby-screen{flex-direction:column;align-items:center;padding:40px 20px;gap:30px}
+.room-code-display{background:#fff;border-radius:20px;padding:24px 48px;box-shadow:var(--shadow);text-align:center}
+.room-code-display .label{font-size:.85rem;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;color:var(--text-light);margin-bottom:8px}
+.room-code-display .code{font-family:'Fredoka',sans-serif;font-size:3rem;font-weight:700;letter-spacing:6px;background:linear-gradient(135deg,#FF6B6B,#A855F7);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.lobby-players{background:#fff;border-radius:20px;padding:28px;box-shadow:var(--shadow);width:100%;max-width:520px}
+.lobby-players h3{font-size:1.1rem;color:var(--text-light);margin-bottom:16px}
+.player-chips{display:flex;flex-wrap:wrap;gap:10px}
+.player-chip{background:var(--bg);padding:8px 18px;border-radius:30px;font-weight:700;font-size:.95rem;animation:popIn .3s ease}
+.player-chip.admin{border:2px solid var(--primary);color:var(--primary)}
+@keyframes popIn{from{transform:scale(.7);opacity:0}to{transform:scale(1);opacity:1}}
+.lobby-waiting{font-size:1rem;color:var(--text-light);animation:pulse 2s ease infinite}
+@keyframes pulse{0%,100%{opacity:.5}50%{opacity:1}}
+
+/* GAME */
+#game-screen{flex-direction:row;height:100vh}
+.sidebar{width:280px;min-width:280px;background:#fff;border-right:1px solid #F0EDF4;padding:24px 16px;overflow-y:auto;display:flex;flex-direction:column}
+.sidebar h3{font-size:1rem;color:var(--text-light);text-transform:uppercase;letter-spacing:1px;margin-bottom:16px;padding:0 8px}
+.leaderboard-list{list-style:none;display:flex;flex-direction:column;gap:4px;position:relative}
+.lb-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;font-weight:600;transition:all 2s cubic-bezier(.22,1,.36,1);position:relative}
+.lb-item.top1{background:linear-gradient(135deg,#FFF8EC,#FFF0E0)}
+.lb-item.top2{background:#F8F7FA}
+.lb-item.top3{background:#F8F7FA}
+.lb-rank{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'Fredoka',sans-serif;font-size:.85rem;font-weight:700;background:#F0EDF4;color:var(--text-light);flex-shrink:0}
+.lb-item.top1 .lb-rank{background:#FFD700;color:#fff}
+.lb-item.top2 .lb-rank{background:#C0C0C0;color:#fff}
+.lb-item.top3 .lb-rank{background:#CD7F32;color:#fff}
+.lb-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.95rem}
+.lb-score{font-family:'Fredoka',sans-serif;font-size:1rem;color:var(--primary);font-weight:700;min-width:36px;text-align:right}
+.lb-item.is-me{background:rgba(255,107,107,.08) !important}
+.lb-score-change{font-family:'Fredoka',sans-serif;font-size:.75rem;font-weight:700;margin-left:4px;animation:fadeUp 1s ease forwards}
+.lb-score-change.up{color:var(--correct)}
+@keyframes fadeUp{0%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-18px)}}
+.lb-item.rank-up{animation:glowGreen 2s ease}
+.lb-item.rank-down{animation:glowRed 2s ease}
+@keyframes glowGreen{0%{box-shadow:0 0 0 0 rgba(34,197,94,.4)}50%{box-shadow:0 0 12px 4px rgba(34,197,94,.15)}100%{box-shadow:none}}
+@keyframes glowRed{0%{box-shadow:0 0 0 0 rgba(239,68,68,.3)}50%{box-shadow:0 0 12px 4px rgba(239,68,68,.1)}100%{box-shadow:none}}
+
+.main-area{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px;position:relative;overflow:hidden}
+.top-bar{position:absolute;top:0;left:0;right:0;padding:20px 32px;display:flex;justify-content:space-between;align-items:center}
+.q-counter{font-family:'Fredoka',sans-serif;font-size:1.1rem;font-weight:600;color:var(--text-light)}
+.timer-ring{width:100px;height:100px;position:relative;margin-bottom:28px}
+.timer-ring svg{transform:rotate(-90deg)}
+.timer-ring .bg{fill:none;stroke:#F0EDF4;stroke-width:6}
+.timer-ring .progress{fill:none;stroke:var(--primary);stroke-width:6;stroke-linecap:round;transition:stroke-dashoffset .3s linear,stroke .3s}
+.timer-ring .progress.warning{stroke:var(--medium)}
+.timer-ring .progress.danger{stroke:var(--wrong)}
+.timer-text{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-family:'Fredoka',sans-serif;font-size:2rem;font-weight:700}
+.timer-text.warning{color:var(--medium)}
+.timer-text.danger{color:var(--wrong)}
+.question-card{background:#fff;border-radius:24px;padding:36px 40px;box-shadow:var(--shadow-lg);width:100%;max-width:640px;animation:slideUp .4s ease}
+@keyframes slideUp{from{transform:translateY(30px);opacity:0}to{transform:translateY(0);opacity:1}}
+.question-text{font-family:'Fredoka',sans-serif;font-size:1.45rem;font-weight:600;margin:16px 0 28px;line-height:1.4}
+.answers{display:flex;flex-direction:column;gap:12px}
+.answer-btn{font-family:'Nunito',sans-serif;font-size:1.1rem;font-weight:700;padding:16px 24px;border-radius:16px;border:2.5px solid #E8E5EC;background:#fff;cursor:pointer;transition:all .2s;text-align:left;display:flex;align-items:center;gap:14px}
+.answer-btn:hover:not(.disabled){border-color:#D0CDD6;background:#FAFAFA;transform:translateX(4px)}
+.answer-btn .letter{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-family:'Fredoka',sans-serif;font-weight:700;font-size:1rem;background:#F0EDF4;color:var(--text-light);flex-shrink:0;transition:all .2s}
+.answer-btn.selected{border-color:var(--selected);background:var(--selected-bg)}
+.answer-btn.selected .letter{background:var(--selected);color:#fff}
+.answer-btn.correct{border-color:var(--correct);background:var(--correct-bg)}
+.answer-btn.correct .letter{background:var(--correct);color:#fff}
+.answer-btn.wrong{border-color:var(--wrong);background:var(--wrong-bg)}
+.answer-btn.wrong .letter{background:var(--wrong);color:#fff}
+.answer-btn.disabled{cursor:default;pointer-events:none}
+.answer-btn.dimmed{opacity:.45}
+.points-popup{font-family:'Fredoka',sans-serif;font-size:1.8rem;font-weight:700;margin-top:20px;animation:popBounce .5s ease}
+.points-popup.gained{color:var(--correct)}
+.points-popup.lost{color:var(--wrong)}
+@keyframes popBounce{0%{transform:scale(0);opacity:0}60%{transform:scale(1.2)}100%{transform:scale(1);opacity:1}}
+.admin-next{margin-top:24px}
+.answer-count{font-size:.85rem;color:var(--text-light);margin-top:12px;font-weight:600}
+
+/* LEADERBOARD BREAK */
+#leaderboard-break{flex-direction:column;align-items:center;justify-content:center;padding:40px 20px;gap:30px;text-align:center}
+.break-title{font-size:2rem;font-weight:700;background:linear-gradient(135deg,#FF6B6B,#A855F7);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.break-subtitle{font-size:1.1rem;color:var(--text-light);font-weight:600}
+.break-board{background:#fff;border-radius:24px;padding:32px;box-shadow:var(--shadow-lg);width:100%;max-width:480px}
+.break-board .lb-item{padding:14px 16px}
+
+/* FINAL / PODIUM */
+#final-screen{flex-direction:column;align-items:center;padding:40px 20px;gap:20px;text-align:center;position:relative;overflow:hidden}
+.podium-section{display:flex;align-items:flex-end;justify-content:center;gap:12px;margin:10px 0 20px;width:100%;max-width:500px}
+.podium-col{display:flex;flex-direction:column;align-items:center;flex:1}
+.podium-avatar{border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:600;margin-bottom:8px}
+.podium-name{font-weight:600;font-size:.95rem;margin-bottom:2px;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.podium-pts{font-size:.85rem;color:var(--text-light);font-weight:700;margin-bottom:10px}
+.podium-bar{width:100%;border-radius:10px 10px 0 0;display:flex;align-items:center;justify-content:center;position:relative}
+.podium-bar span{font-family:'Fredoka',sans-serif;font-size:1.8rem;font-weight:700;color:#fff}
+.podium-medal{position:absolute;top:-12px;left:50%;transform:translateX(-50%);font-size:22px}
+.podium-1 .podium-avatar{width:68px;height:68px;font-size:22px;background:#FFF8EC;color:#BA7517;border:3px solid #FFD700}
+.podium-1 .podium-bar{height:140px;background:linear-gradient(180deg,#FFE9A0,#FFD700)}
+.podium-1 .podium-name{font-size:1.1rem}
+.podium-2 .podium-avatar{width:56px;height:56px;font-size:18px;background:#F3F3F6;color:#666;border:2.5px solid #C0C0C0}
+.podium-2 .podium-bar{height:100px;background:linear-gradient(180deg,#E8E8E8,#C0C0C0)}
+.podium-3 .podium-avatar{width:52px;height:52px;font-size:17px;background:#F5EBE0;color:#854F0B;border:2.5px solid #CD7F32}
+.podium-3 .podium-bar{height:72px;background:linear-gradient(180deg,#E8D5BF,#CD7F32)}
+.crown{font-size:2.2rem;animation:crownBounce 1s ease infinite alternate}
+@keyframes crownBounce{from{transform:translateY(0) rotate(-5deg)}to{transform:translateY(-8px) rotate(5deg)}}
+.final-board{background:#fff;border-radius:20px;padding:24px;box-shadow:var(--shadow);width:100%;max-width:480px}
+.final-board h3{font-size:.9rem;color:var(--text-light);text-transform:uppercase;letter-spacing:1px;margin-bottom:12px}
+
+/* CONFETTI */
+.confetti-piece{position:fixed;top:-20px;z-index:999;animation:confettiFall linear forwards}
+@keyframes confettiFall{to{top:110vh;transform:rotate(720deg)}}
+
+/* RESPONSIVE */
+@media(max-width:768px){
+  #game-screen{flex-direction:column}
+  .sidebar{width:100%;min-width:unset;max-height:130px;border-right:none;border-bottom:1px solid #F0EDF4;padding:10px 14px}
+  .sidebar h3{margin-bottom:6px;font-size:.8rem}
+  .leaderboard-list{flex-direction:row;flex-wrap:wrap;gap:3px}
+  .lb-item{padding:5px 8px;font-size:.8rem;border-radius:8px}
+  .lb-rank{width:20px;height:20px;font-size:.7rem}
+  .lb-name{font-size:.8rem}
+  .lb-score{font-size:.85rem;min-width:28px}
+  .main-area{padding:16px}
+  .question-card{padding:22px}
+  .question-text{font-size:1.15rem;margin:12px 0 20px}
+  .timer-ring{width:72px;height:72px;margin-bottom:14px}
+  .timer-text{font-size:1.5rem}
+  .top-bar{padding:10px 16px}
+  .home-logo{font-size:2.4rem}
+  .room-code-display .code{font-size:2.2rem}
+  .podium-section{gap:8px}
+  .podium-1 .podium-bar{height:110px}
+  .podium-2 .podium-bar{height:80px}
+  .podium-3 .podium-bar{height:56px}
+  .podium-1 .podium-avatar{width:54px;height:54px;font-size:18px}
+  .podium-2 .podium-avatar{width:46px;height:46px;font-size:15px}
+  .podium-3 .podium-avatar{width:42px;height:42px;font-size:14px}
+}
+</style>
+</head>
+<body>
+
+<!-- HOME -->
+<div id="home-screen" class="screen active">
+  <div class="home-logo">Quiz Night<span>Team Catch-Up Edition</span></div>
+  <div class="home-actions" id="home-main-actions">
+    <button class="btn btn-primary" onclick="showCreate()">Create Game</button>
+    <div class="home-or">or</div>
+    <button class="btn btn-secondary" onclick="showJoin()">Join Game</button>
+  </div>
+  <div class="join-form" id="join-form" style="display:none">
+    <input type="text" id="join-room" placeholder="Room Code" maxlength="6" style="text-align:center;font-size:1.4rem;letter-spacing:4px;text-transform:uppercase">
+    <input type="text" id="join-nick" placeholder="Your Nickname" maxlength="16">
+    <button class="btn btn-primary" onclick="joinGame()">Join</button>
+    <button class="btn btn-secondary" onclick="backHome()">Back</button>
+  </div>
+  <div class="join-form" id="create-form" style="display:none">
+    <input type="text" id="admin-nick" placeholder="Your Nickname" maxlength="16">
+    <button class="btn btn-primary" onclick="createGame()">Create Room</button>
+    <button class="btn btn-secondary" onclick="backHome()">Back</button>
+  </div>
+</div>
+
+<!-- LOBBY -->
+<div id="lobby-screen" class="screen">
+  <div class="room-code-display">
+    <div class="label">Room Code</div>
+    <div class="code" id="lobby-code"></div>
+  </div>
+  <div class="lobby-players">
+    <h3>Players (<span id="player-count">0</span>)</h3>
+    <div class="player-chips" id="player-chips"></div>
+  </div>
+  <button class="btn btn-primary" id="start-btn" style="display:none" onclick="startGame()">Start Game</button>
+  <div class="lobby-waiting" id="lobby-waiting">Waiting for host to start...</div>
+</div>
+
+<!-- GAME -->
+<div id="game-screen" class="screen">
+  <div class="sidebar">
+    <h3>Leaderboard</h3>
+    <ul class="leaderboard-list" id="sidebar-lb"></ul>
+  </div>
+  <div class="main-area">
+    <div class="top-bar">
+      <span class="q-counter" id="q-counter">Q1 / 30</span>
+      <span class="badge" id="q-badge">Easy</span>
+    </div>
+    <div class="timer-ring" id="timer-ring">
+      <svg width="100%" height="100%" viewBox="0 0 100 100">
+        <circle class="bg" cx="50" cy="50" r="44"/>
+        <circle class="progress" id="timer-progress" cx="50" cy="50" r="44" stroke-dasharray="276.46" stroke-dashoffset="0"/>
+      </svg>
+      <div class="timer-text" id="timer-text">15</div>
+    </div>
+    <div class="question-card" id="question-card">
+      <div class="question-text" id="question-text"></div>
+      <div class="answers" id="answers-area"></div>
+    </div>
+    <div class="points-popup" id="points-popup" style="display:none"></div>
+    <div class="answer-count" id="answer-count" style="display:none"></div>
+    <button class="btn btn-primary admin-next" id="admin-next-btn" style="display:none" onclick="adminNext()">Next Question →</button>
+  </div>
+</div>
+
+<!-- LEADERBOARD BREAK -->
+<div id="leaderboard-break" class="screen">
+  <div class="break-title">Halftime Check!</div>
+  <div class="break-subtitle">3 questions left — can you still win?</div>
+  <div class="break-board">
+    <ul class="leaderboard-list" id="break-lb"></ul>
+  </div>
+  <button class="btn btn-primary" id="break-continue-btn" style="display:none" onclick="adminNext()">Continue →</button>
+  <div class="lobby-waiting" id="break-waiting">Host will continue shortly...</div>
+</div>
+
+<!-- FINAL -->
+<div id="final-screen" class="screen">
+  <div class="crown">👑</div>
+  <div class="podium-section" id="podium-section"></div>
+  <div class="final-board">
+    <h3>Other players</h3>
+    <ul class="leaderboard-list" id="final-lb"></ul>
+  </div>
+  <button class="btn btn-primary" id="play-again-btn" style="display:none;margin-top:12px" onclick="playAgain()">Play Again</button>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════
+// FIREBASE
+// ═══════════════════════════════════════════════
+firebase.initializeApp({
+  apiKey:"AIzaSyC7FgP1r4Wc62BONqIO9Xrb3CXXlRZ7N5M",
+  authDomain:"acorelgame.firebaseapp.com",
+  databaseURL:"https://acorelgame-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId:"acorelgame",
+  storageBucket:"acorelgame.firebasestorage.app",
+  messagingSenderId:"767316791813",
+  appId:"1:767316791813:web:ffe919dd523c629e19826c"
+});
+const db = firebase.database();
+
+// ═══════════════════════════════════════════════
+// 200 QUESTIONS
+// ═══════════════════════════════════════════════
+const ALL_Q = [
+{id:1,lv:"Easy",q:"What is the capital of Australia?",o:["Sydney","Canberra","Melbourne"],a:1},
+{id:2,lv:"Easy",q:"Which country is famous for the pyramids of Giza?",o:["Egypt","Jordan","Morocco"],a:0},
+{id:3,lv:"Medium",q:"Which South American country has Dutch as an official language?",o:["Guyana","Suriname","Paraguay"],a:1},
+{id:4,lv:"Easy",q:"Which is the largest ocean on Earth?",o:["Atlantic Ocean","Indian Ocean","Pacific Ocean"],a:2},
+{id:5,lv:"Medium",q:"What is the capital of Switzerland?",o:["Zurich","Geneva","Bern"],a:2},
+{id:6,lv:"Tricky",q:"Which country is completely surrounded by South Africa?",o:["Lesotho","Eswatini","Botswana"],a:0},
+{id:7,lv:"Easy",q:"Machu Picchu is in which country?",o:["Peru","Chile","Bolivia"],a:0},
+{id:8,lv:"Medium",q:"Which river is the longest in Europe?",o:["Danube","Volga","Rhine"],a:1},
+{id:9,lv:"Easy",q:"Which country is known for the maple leaf on its flag?",o:["Canada","Austria","Denmark"],a:0},
+{id:10,lv:"Tricky",q:"The Sargasso Sea is mainly defined by what?",o:["Surrounding coastlines","Ocean currents","Coral reefs"],a:1},
+{id:11,lv:"Easy",q:"What is the capital of the Netherlands?",o:["Rotterdam","Amsterdam","The Hague"],a:1},
+{id:12,lv:"Medium",q:"Which city is the seat of the Dutch government?",o:["Utrecht","Amsterdam","The Hague"],a:2},
+{id:13,lv:"Easy",q:"Which flower is strongly associated with the Netherlands?",o:["Rose","Tulip","Sunflower"],a:1},
+{id:14,lv:"Easy",q:"What color is strongly associated with the Dutch royal family and national teams?",o:["Blue","Orange","Purple"],a:1},
+{id:15,lv:"Medium",q:"Which Dutch city is famous for Europe's largest port?",o:["Rotterdam","Eindhoven","Groningen"],a:0},
+{id:16,lv:"Medium",q:"Which Dutch painter created The Night Watch?",o:["Vincent van Gogh","Rembrandt","Vermeer"],a:1},
+{id:17,lv:"Easy",q:"Which Dutch cheese is also the name of a city?",o:["Gouda","Feta","Brie"],a:0},
+{id:18,lv:"Tricky",q:"Which province is Lelystad the capital of?",o:["Friesland","Flevoland","Noord-Holland"],a:1,lelystad:true},
+{id:19,lv:"Medium",q:"Which body of water protects much of the Netherlands through its dikes and delta works?",o:["Mediterranean Sea","North Sea","Baltic Sea"],a:1},
+{id:20,lv:"Tricky",q:"Which famous Dutch theme park is known for fairy-tale attractions?",o:["Tivoli","Efteling","Liseberg"],a:1},
+{id:21,lv:"Easy",q:"Who played Jack in Titanic?",o:["Brad Pitt","Leonardo DiCaprio","Tom Cruise"],a:1},
+{id:22,lv:"Easy",q:'Which movie features the quote "I\'ll be back"?',o:["The Terminator","Rocky","Jaws"],a:0},
+{id:23,lv:"Medium",q:"Which actress played Hermione Granger in the Harry Potter films?",o:["Emma Stone","Emma Watson","Keira Knightley"],a:1},
+{id:24,lv:"Easy",q:"What color is the pill Neo takes in The Matrix to learn the truth?",o:["Blue","Red","Green"],a:1},
+{id:25,lv:"Medium",q:"Which film won the Oscar for Best Picture and features a shipwreck romance?",o:["Titanic","Pearl Harbor","The Notebook"],a:0},
+{id:26,lv:"Tricky",q:"Which 1994 movie features characters named Vincent Vega and Jules Winnfield?",o:["Goodfellas","Pulp Fiction","Heat"],a:1},
+{id:27,lv:"Easy",q:"In Friends, what is Ross's profession?",o:["Chef","Paleontologist","Lawyer"],a:1},
+{id:28,lv:"Medium",q:"Which director is strongly associated with the films Jaws, E.T., and Jurassic Park?",o:["Steven Spielberg","James Cameron","Martin Scorsese"],a:0},
+{id:29,lv:"Tricky",q:"Which actress starred as Elle Woods in Legally Blonde?",o:["Cameron Diaz","Reese Witherspoon","Jennifer Aniston"],a:1},
+{id:30,lv:"Medium",q:"Which TV series features the fictional paper company Dunder Mifflin?",o:["Parks and Recreation","Brooklyn Nine-Nine","The Office"],a:2},
+{id:31,lv:"Easy",q:'Which singer is known as the "King of Pop"?',o:["Prince","Michael Jackson","Elvis Presley"],a:1},
+{id:32,lv:"Easy",q:"Which band sang Bohemian Rhapsody?",o:["Queen","ABBA","Coldplay"],a:0},
+{id:33,lv:"Medium",q:"Which singer released the album 21?",o:["Adele","Beyoncé","Rihanna"],a:0},
+{id:34,lv:"Easy",q:"Which instrument has 88 keys on a standard version?",o:["Guitar","Piano","Violin"],a:1},
+{id:35,lv:"Medium",q:"Which composer became deaf later in life?",o:["Mozart","Beethoven","Chopin"],a:1},
+{id:36,lv:"Tricky",q:"Which music group included Björn, Benny, Agnetha, and Anni-Frid?",o:["ABBA","Roxette","A-ha"],a:0},
+{id:37,lv:"Easy",q:"Which singer is known for Like a Virgin?",o:["Madonna","Cher","Celine Dion"],a:0},
+{id:38,lv:"Medium",q:"Which artist is associated with the purple-symbol era and Purple Rain?",o:["Prince","Lenny Kravitz","George Michael"],a:0},
+{id:39,lv:"Tricky",q:"Which city is strongly associated with the birth of grunge?",o:["Seattle","Austin","Chicago"],a:0},
+{id:40,lv:"Medium",q:"Which famous songwriter wrote Jolene and 9 to 5?",o:["Shania Twain","Dolly Parton","Patsy Cline"],a:1},
+{id:41,lv:"Easy",q:"How many players are on the field for one football/soccer team at a time?",o:["9","10","11"],a:2},
+{id:42,lv:"Easy",q:"In tennis, what is the score called when a player has zero points?",o:["Blank","Love","Duck"],a:1},
+{id:43,lv:"Medium",q:"Which country invented golf, according to common historical attribution?",o:["Ireland","Scotland","England"],a:1},
+{id:44,lv:"Easy",q:"Which sport uses terms like strike, spare, and gutter ball?",o:["Baseball","Bowling","Cricket"],a:1},
+{id:45,lv:"Medium",q:"In which sport would you perform a slam dunk?",o:["Volleyball","Handball","Basketball"],a:2},
+{id:46,lv:"Tricky",q:"Which Grand Slam tennis tournament is played on clay?",o:["Wimbledon","US Open","French Open"],a:2},
+{id:47,lv:"Easy",q:"Which country hosted the 2016 Summer Olympics?",o:["China","Brazil","Greece"],a:1},
+{id:48,lv:"Medium",q:"In baseball, how many strikes usually mean a batter is out?",o:["2","3","4"],a:1},
+{id:49,lv:"Tricky",q:"In Formula 1, what flag indicates the winner has finished the race?",o:["Yellow flag","Green flag","Chequered flag"],a:2},
+{id:50,lv:"Medium",q:"Which sport is associated with Wimbledon?",o:["Tennis","Polo","Cricket"],a:0},
+{id:51,lv:"Easy",q:"Which wall fell in 1989 in a major symbol of the end of the Cold War?",o:["Great Wall of China","Berlin Wall","Hadrian's Wall"],a:1},
+{id:52,lv:"Easy",q:"Which ship famously sank in 1912 after hitting an iceberg?",o:["Lusitania","Britannic","Titanic"],a:2},
+{id:53,lv:"Medium",q:"Who was the first man to step on the Moon?",o:["Buzz Aldrin","Yuri Gagarin","Neil Armstrong"],a:2},
+{id:54,lv:"Easy",q:"Which ancient civilization built the Colosseum?",o:["Greek","Roman","Egyptian"],a:1},
+{id:55,lv:"Medium",q:"Which city was once called Constantinople?",o:["Athens","Istanbul","Cairo"],a:1},
+{id:56,lv:"Tricky",q:"Which queen was the last active ruler of the Ptolemaic Kingdom of Egypt?",o:["Nefertiti","Cleopatra","Hatshepsut"],a:1},
+{id:57,lv:"Easy",q:"In which country did the Renaissance begin?",o:["France","Italy","Spain"],a:1},
+{id:58,lv:"Medium",q:"Who was the British prime minister for most of World War II?",o:["Winston Churchill","Neville Chamberlain","Tony Blair"],a:0},
+{id:59,lv:"Tricky",q:"Which empire was ruled by Genghis Khan?",o:["Ottoman Empire","Mongol Empire","Roman Empire"],a:1},
+{id:60,lv:"Medium",q:"Which disaster destroyed much of Pompeii in AD 79?",o:["Earthquake","Tsunami","Volcanic eruption"],a:2},
+{id:61,lv:"Easy",q:"Sushi is most closely associated with which country?",o:["Japan","Thailand","Vietnam"],a:0},
+{id:62,lv:"Easy",q:"What is the main ingredient in guacamole?",o:["Cucumber","Avocado","Pea"],a:1},
+{id:63,lv:"Medium",q:"Which country is most associated with paella?",o:["Spain","Portugal","Italy"],a:0},
+{id:64,lv:"Easy",q:"Which drink is made from fermented grapes?",o:["Beer","Wine","Cider"],a:1},
+{id:65,lv:"Medium",q:"Which cheese is traditionally used in Greek salad?",o:["Brie","Feta","Cheddar"],a:1},
+{id:66,lv:"Tricky",q:"Which country is the origin of the dish pho?",o:["Vietnam","South Korea","China"],a:0},
+{id:67,lv:"Easy",q:"Espresso is a type of what?",o:["Tea","Coffee","Juice"],a:1},
+{id:68,lv:"Medium",q:"Which fruit is dried to make a prune?",o:["Plum","Apricot","Fig"],a:0},
+{id:69,lv:"Tricky",q:"Which spirit is the base of a classic mojito?",o:["Vodka","Rum","Tequila"],a:1},
+{id:70,lv:"Medium",q:"Which country is most closely associated with kimchi?",o:["Japan","China","South Korea"],a:2},
+{id:71,lv:"Easy",q:"What planet is known as the Red Planet?",o:["Mars","Venus","Jupiter"],a:0},
+{id:72,lv:"Easy",q:"What gas do humans need to breathe to survive?",o:["Carbon dioxide","Oxygen","Helium"],a:1},
+{id:73,lv:"Medium",q:"What is the hardest natural substance on Earth?",o:["Gold","Iron","Diamond"],a:2},
+{id:74,lv:"Easy",q:"How many legs does a spider have?",o:["6","8","10"],a:1},
+{id:75,lv:"Medium",q:"Which animal is the largest mammal on Earth?",o:["African elephant","Blue whale","Giraffe"],a:1},
+{id:76,lv:"Tricky",q:"What is the name of the process by which plants make food using sunlight?",o:["Respiration","Photosynthesis","Fermentation"],a:1},
+{id:77,lv:"Easy",q:"Which bird is known for being unable to fly and living in Antarctica?",o:["Penguin","Ostrich","Flamingo"],a:0},
+{id:78,lv:"Medium",q:"Which blood type is often called the universal donor?",o:["O negative","AB positive","A positive"],a:0},
+{id:79,lv:"Tricky",q:"Which planet has the most well-known ring system?",o:["Saturn","Neptune","Mercury"],a:0},
+{id:80,lv:"Medium",q:"What is H2O more commonly known as?",o:["Salt","Water","Hydrogen peroxide"],a:1},
+{id:81,lv:"Easy",q:"Who wrote Romeo and Juliet?",o:["Charles Dickens","William Shakespeare","Jane Austen"],a:1},
+{id:82,lv:"Easy",q:"The Mona Lisa was painted by whom?",o:["Michelangelo","Leonardo da Vinci","Picasso"],a:1},
+{id:83,lv:"Medium",q:"Which artist is famous for cutting off part of his ear?",o:["Claude Monet","Vincent van Gogh","Salvador Dalí"],a:1},
+{id:84,lv:"Easy",q:"Which fictional detective lives at 221B Baker Street?",o:["Hercule Poirot","Sherlock Holmes","James Bond"],a:1},
+{id:85,lv:"Medium",q:'Which novel begins with the line "Call me Ishmael"?',o:["Moby-Dick","Dracula","The Great Gatsby"],a:0},
+{id:86,lv:"Tricky",q:"Which painter is famous for the surreal work The Persistence of Memory?",o:["Salvador Dalí","Frida Kahlo","Edvard Munch"],a:0},
+{id:87,lv:"Easy",q:"Which fairy-tale character leaves a glass slipper behind?",o:["Snow White","Cinderella","Rapunzel"],a:1},
+{id:88,lv:"Medium",q:"Which author created Harry Potter?",o:["J.K. Rowling","Suzanne Collins","Stephenie Meyer"],a:0},
+{id:89,lv:"Tricky",q:'Which epic poem begins with "Sing, goddess, the anger of Achilles"?',o:["The Aeneid","The Odyssey","The Iliad"],a:2},
+{id:90,lv:"Medium",q:"Which Mexican painter is famous for her self-portraits and unibrow?",o:["Frida Kahlo","Georgia O'Keeffe","Marina Abramović"],a:0},
+{id:91,lv:"Easy",q:"Which animal is said to have nine lives in popular folklore?",o:["Cat","Fox","Owl"],a:0},
+{id:92,lv:"Medium",q:"Which board game's pieces include a hat, a boot, and a car in classic editions?",o:["Clue","Monopoly","Risk"],a:1},
+{id:93,lv:"Tricky",q:"Which fruit is used to make traditional guacamole but is botanically considered a berry?",o:["Avocado","Tomato","Olive"],a:0},
+{id:94,lv:"Easy",q:"Which day comes after Friday?",o:["Thursday","Saturday","Sunday"],a:1},
+{id:95,lv:"Medium",q:"Which animal is famous for carrying its baby in a pouch?",o:["Koala","Kangaroo","Panda"],a:1},
+{id:96,lv:"Tricky",q:"Which common keyboard shortcut is usually used to paste on Windows?",o:["Ctrl + X","Ctrl + V","Ctrl + Z"],a:1},
+{id:97,lv:"Easy",q:"Which planet do humans live on?",o:["Mars","Earth","Venus"],a:1},
+{id:98,lv:"Medium",q:"Which famous toy cowboy appears in Toy Story?",o:["Buzz","Woody","Rex"],a:1},
+{id:99,lv:"Tricky",q:"Which chess piece can move in an L-shape?",o:["Bishop","Knight","Rook"],a:1},
+{id:100,lv:"Medium",q:"Which animal is on the logo of Porsche?",o:["Horse","Lion","Eagle"],a:0},
+// SET 2 (201-300)
+{id:201,lv:"Easy",q:"Who played Barbie in the 2023 film Barbie?",o:["Emma Stone","Margot Robbie","Saoirse Ronan"],a:1},
+{id:202,lv:"Easy",q:"Which band sang Dancing Queen?",o:["ABBA","Roxette","Ace of Base"],a:0},
+{id:203,lv:"Easy",q:"What is the main spirit in a classic margarita?",o:["Tequila","Rum","Gin"],a:0},
+{id:204,lv:"Easy",q:"How many players from one basketball team are on the court at the same time?",o:["5","6","7"],a:0},
+{id:205,lv:"Easy",q:"What is the capital of the Netherlands?",o:["Rotterdam","Amsterdam","The Hague"],a:1},
+{id:206,lv:"Medium",q:"Which actor played Tony Soprano?",o:["James Gandolfini","Ray Liotta","Michael Imperioli"],a:0},
+{id:207,lv:"Medium",q:"Which singer was born Stefani Germanotta?",o:["Lady Gaga","Madonna","Kesha"],a:0},
+{id:208,lv:"Medium",q:"Which Italian cheese is traditionally used in tiramisu?",o:["Ricotta","Mozzarella","Mascarpone"],a:2},
+{id:209,lv:"Medium",q:"Which country won the first FIFA World Cup in 1930?",o:["Argentina","Uruguay","Brazil"],a:1},
+{id:210,lv:"Medium",q:"Which city is the seat of the Dutch government?",o:["Amsterdam","Utrecht","The Hague"],a:2},
+{id:211,lv:"Tricky",q:"In Severance, what is the name of the fictional company?",o:["Lumon","Waystar","E Corp"],a:0},
+{id:212,lv:"Tricky",q:"Which Fleetwood Mac album includes Go Your Own Way and Dreams?",o:["Tusk","Tango in the Night","Rumours"],a:2},
+{id:213,lv:"Tricky",q:"What is the base spirit of a caipirinha?",o:["Cachaça","Pisco","Rum"],a:0},
+{id:214,lv:"Tricky",q:'Which cycling race is nicknamed "The Hell of the North"?',o:["Liège–Bastogne–Liège","Paris–Roubaix","Milan–San Remo"],a:1},
+{id:215,lv:"Tricky",q:"The Afsluitdijk turned the Zuiderzee into what body of water?",o:["Waddenzee","IJsselmeer","Noordzee"],a:1},
+{id:216,lv:"Easy",q:'Which film features the quote, "Life is like a box of chocolates"?',o:["Big","Forrest Gump","Cast Away"],a:1},
+{id:217,lv:"Easy",q:'Who is known as the "King of Pop"?',o:["Prince","Elvis Presley","Michael Jackson"],a:2},
+{id:218,lv:"Easy",q:"Sushi is most closely associated with which country?",o:["Japan","China","Thailand"],a:0},
+{id:219,lv:"Easy",q:"Wimbledon is famous for which sport?",o:["Golf","Tennis","Cricket"],a:1},
+{id:220,lv:"Easy",q:"Which color is strongly associated with the Netherlands in sports?",o:["Orange","Purple","Black"],a:0},
+{id:221,lv:"Medium",q:"Who directed Spirited Away?",o:["Akira Kurosawa","Hayao Miyazaki","Makoto Shinkai"],a:1},
+{id:222,lv:"Medium",q:"Which singer released the album Back to Black?",o:["Adele","Amy Winehouse","Duffy"],a:1},
+{id:223,lv:"Medium",q:"What sesame-based paste is commonly used in hummus?",o:["Tahini","Harissa","Miso"],a:0},
+{id:224,lv:"Medium",q:"The Ashes is a cricket series played between which two countries?",o:["India and Pakistan","England and Australia","South Africa and New Zealand"],a:1},
+{id:225,lv:"Medium",q:"Which Dutch painter created The Night Watch?",o:["Rembrandt","Vermeer","Frans Hals"],a:0},
+{id:226,lv:"Tricky",q:"In The Big Lebowski, what is Jeffrey Lebowski usually called?",o:["The Chief","The Dude","The Boss"],a:1},
+{id:227,lv:"Tricky",q:"Who composed The Four Seasons?",o:["Handel","Vivaldi","Bach"],a:1},
+{id:228,lv:"Tricky",q:"Which French mother sauce is made from milk thickened with a white roux?",o:["Velouté","Espagnole","Béchamel"],a:2},
+{id:229,lv:"Tricky",q:"What is the highest possible checkout in standard darts?",o:["167","170","180"],a:1},
+{id:230,lv:"Tricky",q:"Which treaty, signed in a Dutch city in 1992, paved the way for the European Union?",o:["Treaty of Amsterdam","Treaty of Maastricht","Treaty of Rotterdam"],a:1},
+{id:231,lv:"Easy",q:"Which actress played Hermione Granger in the Harry Potter films?",o:["Emma Stone","Emma Watson","Daisy Ridley"],a:1},
+{id:232,lv:"Easy",q:"Which band sang Bohemian Rhapsody?",o:["Queen","The Beatles","Pink Floyd"],a:0},
+{id:233,lv:"Easy",q:"What is the main ingredient in guacamole?",o:["Cucumber","Avocado","Pea"],a:1},
+{id:234,lv:"Easy",q:"What color jersey is worn by the overall leader in the Tour de France?",o:["Green","Yellow","White"],a:1},
+{id:235,lv:"Easy",q:"Which flower is strongly associated with the Netherlands?",o:["Tulip","Rose","Lily"],a:0},
+{id:236,lv:"Medium",q:"Which TV series centers on the Roy family?",o:["Billions","Empire","Succession"],a:2},
+{id:237,lv:"Medium",q:"Björn, Benny, Agnetha, and Anni-Frid formed which group?",o:["ABBA","A-ha","Baccara"],a:0},
+{id:238,lv:"Medium",q:"What is sashimi typically served without?",o:["Soy sauce","Rice","Seaweed"],a:1},
+{id:239,lv:"Medium",q:"The pommel horse is used in which sport?",o:["Gymnastics","Polo","Equestrian"],a:0},
+{id:240,lv:"Medium",q:"Lelystad is the capital of which Dutch province?",o:["Drenthe","Flevoland","Zeeland"],a:1,lelystad:true},
+{id:241,lv:"Tricky",q:"Which film features a giant rabbit named Frank?",o:["Donnie Darko","The Butterfly Effect","Edward Scissorhands"],a:0},
+{id:242,lv:"Tricky",q:"Which Miles Davis album is widely regarded as the best-selling jazz album of all time?",o:["Bitches Brew","Blue Train","Kind of Blue"],a:2},
+{id:243,lv:"Tricky",q:"Which Spanish dish is traditionally made with bomba rice?",o:["Gazpacho","Paella","Tortilla española"],a:1},
+{id:244,lv:"Tricky",q:"In rugby union, how many points is a drop goal worth?",o:["2","3","5"],a:1},
+{id:245,lv:"Tricky",q:"Which Dutch city is home to the oldest university in the Netherlands?",o:["Utrecht","Leiden","Groningen"],a:1},
+{id:246,lv:"Easy",q:"Which film series features Frodo Baggins?",o:["Harry Potter","The Chronicles of Narnia","The Lord of the Rings"],a:2},
+{id:247,lv:"Easy",q:'Which singer is known as "The Boss"?',o:["Bruce Springsteen","Bon Jovi","Bryan Adams"],a:0},
+{id:248,lv:"Easy",q:"Feta cheese is most closely associated with which country?",o:["Greece","Italy","Spain"],a:0},
+{id:249,lv:"Easy",q:"How many rings are on the Olympic flag?",o:["4","5","6"],a:1},
+{id:250,lv:"Easy",q:"Which company is strongly associated with Eindhoven?",o:["Nokia","Philips","Siemens"],a:1},
+{id:251,lv:"Medium",q:"Who provided the voice of Darth Vader in the original Star Wars films?",o:["Orson Welles","James Earl Jones","Christopher Lee"],a:1},
+{id:252,lv:"Medium",q:"Which singer was born Farrokh Bulsara?",o:["Freddie Mercury","David Bowie","George Michael"],a:0},
+{id:253,lv:"Medium",q:"Which pastry dough is traditionally used to make baklava?",o:["Puff pastry","Filo pastry","Choux pastry"],a:1},
+{id:254,lv:"Medium",q:"The All Blacks are the national team of which country?",o:["Australia","South Africa","New Zealand"],a:2},
+{id:255,lv:"Medium",q:"Which Dutch city has Europe's largest seaport?",o:["Rotterdam","Amsterdam","Vlissingen"],a:0},
+{id:256,lv:"Tricky",q:"At the beginning of Mad Men, Don Draper works at which ad agency?",o:["Sterling Cooper","McCann Erickson","Grey & Webb"],a:0},
+{id:257,lv:"Tricky",q:"Which artist released the album Blue in 1971?",o:["Carole King","Joni Mitchell","Joan Baez"],a:1},
+{id:258,lv:"Tricky",q:"Which spirit is used in a classic Negroni, along with Campari and sweet vermouth?",o:["Gin","Rum","Vodka"],a:0},
+{id:259,lv:"Tricky",q:"In snooker, how many points is the black ball worth?",o:["5","6","7"],a:2},
+{id:260,lv:"Tricky",q:"Which principal UN judicial organ is based in the Peace Palace in The Hague?",o:["International Criminal Court","International Court of Justice","European Court of Human Rights"],a:1},
+{id:261,lv:"Easy",q:"Who played Jack in Titanic?",o:["Brad Pitt","Leonardo DiCaprio","Matt Damon"],a:1},
+{id:262,lv:"Easy",q:"Who wrote and recorded Jolene?",o:["Dolly Parton","Shania Twain","Tammy Wynette"],a:0},
+{id:263,lv:"Easy",q:"Espresso is a type of what?",o:["Tea","Coffee","Soda"],a:1},
+{id:264,lv:"Easy",q:"In which sport would you perform a slam dunk?",o:["Volleyball","Basketball","Handball"],a:1},
+{id:265,lv:"Easy",q:"Amsterdam is home to which museum dedicated entirely to one famous Dutch painter?",o:["Mauritshuis","Van Gogh Museum","Kröller-Müller Museum"],a:1},
+{id:266,lv:"Medium",q:"Which actress starred as Elle Woods in Legally Blonde?",o:["Reese Witherspoon","Cameron Diaz","Jennifer Aniston"],a:0},
+{id:267,lv:"Medium",q:"Which British band released OK Computer?",o:["Blur","Radiohead","Oasis"],a:1},
+{id:268,lv:"Medium",q:"Pho originated in which country?",o:["Thailand","Vietnam","Laos"],a:1},
+{id:269,lv:"Medium",q:"In cricket, what does LBW stand for?",o:["Leg Before Wicket","Left Bat Win","Long Boundary Wicket"],a:0},
+{id:270,lv:"Medium",q:"Which Dutch painter created Girl with a Pearl Earring?",o:["Rembrandt","Johannes Vermeer","Jan Steen"],a:1},
+{id:271,lv:"Tricky",q:"Project Mayhem appears in which film?",o:["Fight Club","Se7en","American Psycho"],a:0},
+{id:272,lv:"Tricky",q:"Who was the lead singer of The Cranberries?",o:["Sinéad O'Connor","Dolores O'Riordan","Enya"],a:1},
+{id:273,lv:"Tricky",q:'What is the Japanese term for "chef\'s choice"?',o:["Kaiseki","Omakase","Izakaya"],a:1},
+{id:274,lv:"Tricky",q:'Which horse race is nicknamed "The Run for the Roses"?',o:["Belmont Stakes","Preakness Stakes","Kentucky Derby"],a:2},
+{id:275,lv:"Tricky",q:"What was New York called under Dutch colonial rule?",o:["New Rotterdam","New Amsterdam","New Haarlem"],a:1},
+{id:276,lv:"Easy",q:"Which TV show features the paper company Dunder Mifflin?",o:["Parks and Recreation","The Office","Superstore"],a:1},
+{id:277,lv:"Easy",q:'Which singer is known as the "Material Girl"?',o:["Kylie Minogue","Madonna","Cyndi Lauper"],a:1},
+{id:278,lv:"Easy",q:"Which drink is made from fermented grapes?",o:["Cider","Beer","Wine"],a:2},
+{id:279,lv:"Easy",q:"Which sport uses a shuttlecock?",o:["Tennis","Badminton","Squash"],a:1},
+{id:280,lv:"Easy",q:"The Binnenhof is in which Dutch city?",o:["Utrecht","Amsterdam","The Hague"],a:2},
+{id:281,lv:"Medium",q:"Who directed Parasite?",o:["Park Chan-wook","Bong Joon-ho","Lee Chang-dong"],a:1},
+{id:282,lv:"Medium",q:"Which singer was born Alecia Beth Moore?",o:["P!nk","Kesha","Halsey"],a:0},
+{id:283,lv:"Medium",q:"Which Mexican sauce often includes chili peppers and chocolate?",o:["Mole","Salsa verde","Pico de gallo"],a:0},
+{id:284,lv:"Medium",q:"The Davis Cup is played in which sport?",o:["Table tennis","Tennis","Squash"],a:1},
+{id:285,lv:"Medium",q:"Which Dutch city gave its name to the 1713 peace treaty ending the War of the Spanish Succession?",o:["Maastricht","Leiden","Utrecht"],a:2},
+{id:286,lv:"Tricky",q:"Which actress played Princess Diana in Season 4 of The Crown?",o:["Vanessa Kirby","Emma Corrin","Claire Foy"],a:1},
+{id:287,lv:"Tricky",q:"Who was the frontman of Talking Heads?",o:["David Byrne","Bryan Ferry","Nick Cave"],a:0},
+{id:288,lv:"Tricky",q:"Which fortified wine is traditionally used in zabaglione?",o:["Port","Sherry","Marsala"],a:2},
+{id:289,lv:"Tricky",q:"Which Formula 1 driver won Red Bull's first drivers' championship in 2010?",o:["Mark Webber","Sebastian Vettel","Daniel Ricciardo"],a:1},
+{id:290,lv:"Tricky",q:"Piet Mondrian is most associated with which artistic movement?",o:["Bauhaus","De Stijl","Surrealism"],a:1},
+{id:291,lv:"Easy",q:"Which animated film features a clownfish named Nemo?",o:["Shark Tale","Finding Nemo","Luca"],a:1},
+{id:292,lv:"Easy",q:"Which instrument made Yo-Yo Ma famous?",o:["Violin","Piano","Cello"],a:2},
+{id:293,lv:"Easy",q:"Kimchi is most closely associated with which country?",o:["South Korea","Japan","China"],a:0},
+{id:294,lv:"Easy",q:"Which country hosts the Tour de France?",o:["Belgium","France","Spain"],a:1},
+{id:295,lv:"Easy",q:"What is the official language of the Netherlands?",o:["Danish","Flemish","Dutch"],a:2},
+{id:296,lv:"Medium",q:"Who played Hannibal Lecter in The Silence of the Lambs?",o:["Anthony Hopkins","Jeremy Irons","Gary Oldman"],a:0},
+{id:297,lv:"Medium",q:"Which group had Sting as its frontman?",o:["Dire Straits","The Police","Duran Duran"],a:1},
+{id:298,lv:"Medium",q:"Which nut is traditionally used in pesto alla Genovese?",o:["Almond","Walnut","Pine nut"],a:2},
+{id:299,lv:"Medium",q:"Which football club plays its home matches at Anfield?",o:["Everton","Liverpool","Manchester United"],a:1},
+{id:300,lv:"Medium",q:"Maastricht is the capital of which Dutch province?",o:["Limburg","Zeeland","Gelderland"],a:0}
+];
+
+// ═══════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════
+let S = {
+  roomCode:null, playerId:null, isAdmin:false, nickname:'',
+  gameRef:null, questions:[], currentQ:0, myAnswer:-1, questionEndsAt:0,
+  timerInterval:null, adminTimeout:null, players:{},
+  prevRanks:{} // for leaderboard animation
+};
+const TIMER_S = 15, TOTAL_Q = 30, LB_BREAK_AFTER = 27;
+
+// ═══════════════════════════════════════════════
+// QUESTION SELECTION (30 from 200)
+// Distribution: 10 Easy, 13 Medium, 7 Tricky
+// Rule: Lelystad always included, no repeat from last game
+// ═══════════════════════════════════════════════
+function shuffle(a){const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b}
+
+function getLastGameIds(){
+  try{return JSON.parse(localStorage.getItem('lastGameIds')||'[]')}catch(e){return[]}
+}
+function saveLastGameIds(ids){
+  try{localStorage.setItem('lastGameIds',JSON.stringify(ids))}catch(e){}
+}
+
+function selectQuestions(){
+  const lastIds = new Set(getLastGameIds());
+  // Available pool (exclude last game)
+  let pool = ALL_Q.filter(q => !lastIds.has(q.id));
+  // If pool too small, use full pool
+  if(pool.filter(q=>q.lv==='Easy').length < 10 ||
+     pool.filter(q=>q.lv==='Medium').length < 13 ||
+     pool.filter(q=>q.lv==='Tricky').length < 7) {
+    pool = [...ALL_Q];
+  }
+
+  const lelyQuestions = pool.filter(q => q.lelystad);
+  const lelyPick = lelyQuestions.length > 0 ? shuffle(lelyQuestions)[0] : null;
+
+  const easyPool = shuffle(pool.filter(q => q.lv==='Easy'));
+  const medPool = shuffle(pool.filter(q => q.lv==='Medium' && (!lelyPick || q.id !== lelyPick.id)));
+  const trickPool = shuffle(pool.filter(q => q.lv==='Tricky' && (!lelyPick || q.id !== lelyPick.id)));
+
+  // First 3: Easy
+  const first3 = easyPool.slice(0,3);
+  const remainEasy = easyPool.slice(3);
+
+  // Last 2: Tricky
+  const last2 = trickPool.slice(0,2);
+  const remainTricky = trickPool.slice(2);
+
+  // Middle: 7 Easy + 13 Medium + 5 Tricky = 25 (lelystad takes a slot of its level)
+  let midEasyNeed = 7, midMedNeed = 13, midTrickyNeed = 5;
+
+  if(lelyPick){
+    if(lelyPick.lv==='Easy') midEasyNeed--;
+    else if(lelyPick.lv==='Medium') midMedNeed--;
+    else midTrickyNeed--;
+  }
+
+  const midEasy = remainEasy.slice(0, midEasyNeed);
+  const midMed = medPool.slice(0, midMedNeed);
+  const midTricky = remainTricky.slice(0, midTrickyNeed);
+
+  let middle = [...midEasy, ...midMed, ...midTricky];
+  if(lelyPick) middle.push(lelyPick);
+  middle = shuffle(middle);
+
+  const selected = [...first3, ...middle, ...last2];
+  saveLastGameIds(selected.map(q=>q.id));
+  return selected.map(q=>({id:q.id,lv:q.lv,q:q.q,o:q.o,a:q.a}));
+}
+
+function pts(lv){return lv==='Easy'?10:lv==='Medium'?15:25}
+
+// ═══════════════════════════════════════════════
+// SCREENS
+// ═══════════════════════════════════════════════
+function showScreen(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById(id).classList.add('active')}
+function showCreate(){document.getElementById('home-main-actions').style.display='none';document.getElementById('create-form').style.display='flex'}
+function showJoin(){document.getElementById('home-main-actions').style.display='none';document.getElementById('join-form').style.display='flex'}
+function backHome(){document.getElementById('home-main-actions').style.display='flex';document.getElementById('join-form').style.display='none';document.getElementById('create-form').style.display='none'}
+
+// ═══════════════════════════════════════════════
+// CREATE
+// ═══════════════════════════════════════════════
+async function createGame(){
+  const nick=document.getElementById('admin-nick').value.trim();
+  if(!nick)return alert('Please enter your nickname');
+  const code=genCode();
+  const questions=selectQuestions();
+  S.roomCode=code;S.isAdmin=true;S.nickname=nick;S.questions=questions;
+  S.gameRef=db.ref('games/'+code);
+  await S.gameRef.set({status:'lobby',currentQuestion:0,questions,adminId:''});
+  const pRef=S.gameRef.child('players').push();
+  S.playerId=pRef.key;
+  await S.gameRef.update({adminId:S.playerId});
+  await pRef.set({nickname:nick,score:0,answer:-1,isAdmin:true});
+  pRef.onDisconnect().remove();
+  enterLobby();
+}
+function genCode(){const c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let r='';for(let i=0;i<5;i++)r+=c[Math.floor(Math.random()*c.length)];return r}
+
+// ═══════════════════════════════════════════════
+// JOIN
+// ═══════════════════════════════════════════════
+async function joinGame(){
+  const code=document.getElementById('join-room').value.trim().toUpperCase();
+  const nick=document.getElementById('join-nick').value.trim();
+  if(!code||!nick)return alert('Please enter room code and nickname');
+  S.roomCode=code;S.nickname=nick;S.isAdmin=false;
+  S.gameRef=db.ref('games/'+code);
+  const snap=await S.gameRef.once('value');
+  if(!snap.exists())return alert('Game not found!');
+  const d=snap.val();
+  if(d.status!=='lobby')return alert('Game already in progress!');
+  S.questions=d.questions;
+  const pRef=S.gameRef.child('players').push();
+  S.playerId=pRef.key;
+  await pRef.set({nickname:nick,score:0,answer:-1,isAdmin:false});
+  pRef.onDisconnect().remove();
+  enterLobby();
+}
+
+// ═══════════════════════════════════════════════
+// LOBBY
+// ═══════════════════════════════════════════════
+function enterLobby(){
+  showScreen('lobby-screen');
+  document.getElementById('lobby-code').textContent=S.roomCode;
+  document.getElementById('start-btn').style.display=S.isAdmin?'inline-block':'none';
+  document.getElementById('lobby-waiting').style.display=S.isAdmin?'none':'block';
+  S.gameRef.child('players').on('value',snap=>{
+    const p=snap.val()||{};S.players=p;
+    const chips=document.getElementById('player-chips');chips.innerHTML='';
+    const entries=Object.entries(p);
+    document.getElementById('player-count').textContent=entries.length;
+    entries.forEach(([id,pl])=>{
+      const c=document.createElement('div');
+      c.className='player-chip'+(pl.isAdmin?' admin':'');
+      c.textContent=pl.nickname+(pl.isAdmin?' ⭐':'');
+      chips.appendChild(c);
+    });
+  });
+  S.gameRef.child('status').on('value',snap=>{
+    const st=snap.val();
+    if(st==='question')onQuestion();
+    if(st==='reveal')onReveal();
+    if(st==='leaderboard')onLBBreak();
+    if(st==='finished')onFinished();
+  });
+}
+
+// ═══════════════════════════════════════════════
+// START
+// ═══════════════════════════════════════════════
+async function startGame(){
+  await S.gameRef.update({currentQuestion:0,status:'question',timerEnd:Date.now()+TIMER_S*1000});
+}
+
+// ═══════════════════════════════════════════════
+// QUESTION
+// ═══════════════════════════════════════════════
+async function onQuestion(){
+  const snap=await S.gameRef.once('value');
+  const d=snap.val();
+  S.currentQ=d.currentQuestion;S.myAnswer=-1;S.questions=d.questions;S.questionEndsAt=d.timerEnd||0;
+  if(S.playerId)S.gameRef.child('players/'+S.playerId+'/answer').set(-1);
+  showScreen('game-screen');
+  renderQ();startTimer(d.timerEnd);
+  document.getElementById('admin-next-btn').style.display='none';
+  document.getElementById('points-popup').style.display='none';
+  document.getElementById('answer-count').style.display='none';
+  if(S.isAdmin){
+    clearTimeout(S.adminTimeout);
+    S.adminTimeout=setTimeout(()=>{S.gameRef.update({status:'reveal'})},Math.max(d.timerEnd-Date.now(),0));
+  }
+  // Listen for answer count (admin)
+  if(S.isAdmin){
+    S.gameRef.child('players').on('value',countAnswers);
+  }
+}
+
+function countAnswers(snap){
+  const p=snap.val()||{};
+  const total=Object.keys(p).length;
+  const answered=Object.values(p).filter(pl=>pl.answer!==-1).length;
+  const el=document.getElementById('answer-count');
+  el.textContent=`${answered} / ${total} answered`;
+  el.style.display='block';
+}
+
+function renderQ(){
+  const q=S.questions[S.currentQ];
+  document.getElementById('q-counter').textContent=`Q${S.currentQ+1} / ${TOTAL_Q}`;
+  const badge=document.getElementById('q-badge');
+  badge.textContent=q.lv;badge.className='badge badge-'+q.lv.toLowerCase();
+  document.getElementById('question-text').textContent=q.q;
+  const area=document.getElementById('answers-area');area.innerHTML='';
+  ['A','B','C'].forEach((l,i)=>{
+    const btn=document.createElement('button');
+    btn.className='answer-btn';btn.id='ans-'+i;
+    btn.innerHTML=`<span class="letter">${l}</span><span>${q.o[i]}</span>`;
+    btn.onclick=()=>selectAns(i);
+    area.appendChild(btn);
+  });
+  refreshSidebar();
+}
+
+function selectAns(i){
+  if(Date.now()>=S.questionEndsAt)return;
+  S.myAnswer=i;
+  document.querySelectorAll('.answer-btn').forEach(b=>b.classList.remove('selected'));
+  document.getElementById('ans-'+i).classList.add('selected');
+  S.gameRef.child('players/'+S.playerId+'/answer').set(i);
+}
+
+// ═══════════════════════════════════════════════
+// TIMER
+// ═══════════════════════════════════════════════
+function startTimer(end){
+  clearInterval(S.timerInterval);
+  const circ=2*Math.PI*44;
+  function tick(){
+    const rem=Math.max(0,(end-Date.now())/1000);
+    const secs=Math.ceil(rem);
+    document.getElementById('timer-text').textContent=secs;
+    document.getElementById('timer-progress').style.strokeDashoffset=circ*(1-rem/TIMER_S);
+    const p=document.getElementById('timer-progress'),t=document.getElementById('timer-text');
+    p.classList.remove('warning','danger');t.classList.remove('warning','danger');
+    if(secs<=3){p.classList.add('danger');t.classList.add('danger')}
+    else if(secs<=7){p.classList.add('warning');t.classList.add('warning')}
+    if(rem<=0){clearInterval(S.timerInterval);document.getElementById('timer-text').textContent='0'}
+  }
+  tick();S.timerInterval=setInterval(tick,100);
+}
+
+// ═══════════════════════════════════════════════
+// REVEAL
+// ═══════════════════════════════════════════════
+async function onReveal(){
+  clearInterval(S.timerInterval);
+  if(S.isAdmin)S.gameRef.child('players').off('value',countAnswers);
+  document.getElementById('timer-text').textContent='✓';
+  document.getElementById('answer-count').style.display='none';
+  showScreen('game-screen');
+  const q=S.questions[S.currentQ];
+  const correct=q.a;const p=pts(q.lv);
+
+  // Store previous ranks for animation
+  const prevSnap=await S.gameRef.child('players').once('value');
+  const prevPlayers=prevSnap.val()||{};
+  const prevSorted=Object.entries(prevPlayers).sort((a,b)=>(b[1].score||0)-(a[1].score||0));
+  prevSorted.forEach(([pid],i)=>{S.prevRanks[pid]=i});
+
+  // Color answers
+  document.querySelectorAll('.answer-btn').forEach((btn,i)=>{
+    btn.classList.add('disabled');btn.classList.remove('selected');
+    if(i===correct){btn.classList.add('correct')}
+    else{btn.classList.add('dimmed');if(i===S.myAnswer&&S.myAnswer!==correct){btn.classList.add('wrong');btn.classList.remove('dimmed')}}
+  });
+
+  // Points popup
+  const popup=document.getElementById('points-popup');
+  if(S.myAnswer===correct){popup.textContent=`+${p} points!`;popup.className='points-popup gained'}
+  else if(S.myAnswer===-1){popup.textContent='⏰ Too slow! 0 points';popup.className='points-popup lost'}
+  else{popup.textContent='Wrong! 0 points';popup.className='points-popup lost'}
+  popup.style.display='block';
+
+  // Admin: update scores
+  if(S.isAdmin){
+    const pSnap=await S.gameRef.child('players').once('value');
+    const players=pSnap.val()||{};const updates={};
+    Object.entries(players).forEach(([pid,pl])=>{if(pl.answer===correct)updates['players/'+pid+'/score']=(pl.score||0)+p});
+    if(Object.keys(updates).length>0)await S.gameRef.update(updates);
+    document.getElementById('admin-next-btn').style.display='inline-block';
+    document.getElementById('admin-next-btn').textContent=S.currentQ>=TOTAL_Q-1?'Show Results 🏆':'Next Question →';
+  }
+
+  setTimeout(()=>refreshSidebar(true),800);
+}
+
+// ═══════════════════════════════════════════════
+// ADMIN NEXT
+// ═══════════════════════════════════════════════
+async function adminNext(){
+  if(!S.isAdmin)return;
+  const nextQ=S.currentQ+1;
+  if(nextQ>=TOTAL_Q){await S.gameRef.update({status:'finished'});return}
+  const curSt=(await S.gameRef.child('status').once('value')).val();
+  if(nextQ===LB_BREAK_AFTER&&curSt!=='leaderboard'){await S.gameRef.update({status:'leaderboard'});return}
+  // Reset answers
+  const pSnap=await S.gameRef.child('players').once('value');
+  const players=pSnap.val()||{};const resets={};
+  Object.keys(players).forEach(pid=>{resets['players/'+pid+'/answer']=-1});
+  await S.gameRef.update(resets);
+  await S.gameRef.update({currentQuestion:nextQ,status:'question',timerEnd:Date.now()+TIMER_S*1000});
+}
+
+// ═══════════════════════════════════════════════
+// LEADERBOARD BREAK
+// ═══════════════════════════════════════════════
+async function onLBBreak(){
+  showScreen('leaderboard-break');
+  const snap=await S.gameRef.child('players').once('value');
+  renderLB('break-lb',snap.val()||{});
+  document.getElementById('break-continue-btn').style.display=S.isAdmin?'inline-block':'none';
+  document.getElementById('break-waiting').style.display=S.isAdmin?'none':'block';
+}
+
+// ═══════════════════════════════════════════════
+// FINISHED — PODIUM
+// ═══════════════════════════════════════════════
+async function onFinished(){
+  showScreen('final-screen');
+  const snap=await S.gameRef.child('players').once('value');
+  const players=snap.val()||{};
+  const sorted=Object.entries(players).sort((a,b)=>(b[1].score||0)-(a[1].score||0));
+
+  // Build podium (top 3)
+  const podium=document.getElementById('podium-section');
+  podium.innerHTML='';
+
+  const podiumOrder=[1,0,2]; // display order: 2nd, 1st, 3rd
+  const medals=['🥇','🥈','🥉'];
+  const classes=['podium-1','podium-2','podium-3'];
+
+  podiumOrder.forEach(rank=>{
+    if(!sorted[rank])return;
+    const [pid,pl]=sorted[rank];
+    const initials=getInitials(pl.nickname);
+    const col=document.createElement('div');
+    col.className='podium-col '+classes[rank];
+    col.innerHTML=`
+      ${rank===0?'<div class="crown">👑</div>':''}
+      <div class="podium-avatar">${esc(initials)}</div>
+      <div class="podium-name">${esc(pl.nickname)}</div>
+      <div class="podium-pts">${pl.score||0} pts</div>
+      <div class="podium-bar">
+        <span>${rank+1}</span>
+        <div class="podium-medal">${medals[rank]}</div>
+      </div>
+    `;
+    podium.appendChild(col);
+  });
+
+  // Remaining players (4th onward)
+  const rest=sorted.slice(3);
+  const ul=document.getElementById('final-lb');ul.innerHTML='';
+  rest.forEach(([pid,pl],i)=>{
+    const li=document.createElement('li');
+    li.className='lb-item'+(pid===S.playerId?' is-me':'');
+    li.innerHTML=`<span class="lb-rank">${i+4}</span><span class="lb-name">${esc(pl.nickname)}</span><span class="lb-score">${pl.score||0}</span>`;
+    ul.appendChild(li);
+  });
+
+  if(S.isAdmin)document.getElementById('play-again-btn').style.display='inline-block';
+  launchConfetti();
+}
+
+function playAgain(){
+  if(!S.isAdmin)return;
+  const questions=selectQuestions();
+  S.gameRef.update({questions,currentQuestion:0,status:'lobby'}).then(()=>{
+    S.gameRef.child('players').once('value').then(snap=>{
+      const p=snap.val()||{};const r={};
+      Object.keys(p).forEach(pid=>{r['players/'+pid+'/score']=0;r['players/'+pid+'/answer']=-1});
+      S.gameRef.update(r);
+    });
+    S.questions=questions;S.prevRanks={};
+    showScreen('lobby-screen');
+  });
+}
+
+// ═══════════════════════════════════════════════
+// LEADERBOARD RENDERING (with animation)
+// ═══════════════════════════════════════════════
+function renderLB(elId,players,animate){
+  const ul=document.getElementById(elId);
+  const sorted=Object.entries(players).sort((a,b)=>(b[1].score||0)-(a[1].score||0));
+
+  // Build new items
+  const fragment=document.createDocumentFragment();
+  sorted.forEach(([pid,pl],i)=>{
+    const li=document.createElement('li');
+    let cls='lb-item';
+    if(i===0)cls+=' top1';else if(i===1)cls+=' top2';else if(i===2)cls+=' top3';
+    if(pid===S.playerId)cls+=' is-me';
+
+    // Animation classes
+    if(animate && S.prevRanks[pid]!==undefined){
+      const prev=S.prevRanks[pid];
+      if(i<prev)cls+=' rank-up';
+      else if(i>prev)cls+=' rank-down';
+    }
+
+    let scoreChange='';
+    if(animate && S.prevRanks[pid]!==undefined){
+      const prevScore=getPrevScore(pid,players);
+      // We can detect score change from the correct answer
+    }
+
+    li.className=cls;
+    li.innerHTML=`<span class="lb-rank">${i+1}</span><span class="lb-name">${esc(pl.nickname)}</span><span class="lb-score">${pl.score||0}</span>`;
+    fragment.appendChild(li);
+  });
+
+  ul.innerHTML='';
+  ul.appendChild(fragment);
+
+  // Update prev ranks
+  sorted.forEach(([pid],i)=>{S.prevRanks[pid]=i});
+}
+
+function refreshSidebar(animate){
+  S.gameRef.child('players').once('value').then(snap=>{
+    renderLB('sidebar-lb',snap.val()||{},animate);
+  });
+}
+
+// Keep sidebar live
+let sidebarListenerAttached=false;
+function attachSidebarListener(){
+  if(sidebarListenerAttached)return;
+  sidebarListenerAttached=true;
+  S.gameRef.child('players').on('value',snap=>{
+    renderLB('sidebar-lb',snap.val()||{},false);
+  });
+}
+
+// Override refreshSidebar to also attach persistent listener
+const _origRefresh=refreshSidebar;
+refreshSidebar=function(animate){
+  _origRefresh(animate);
+  attachSidebarListener();
+};
+
+// ═══════════════════════════════════════════════
+// CONFETTI
+// ═══════════════════════════════════════════════
+function launchConfetti(){
+  const colors=['#FF6B6B','#FFB340','#A855F7','#22C55E','#3B82F6','#EC4899','#FFD700'];
+  for(let i=0;i<100;i++){
+    setTimeout(()=>{
+      const el=document.createElement('div');el.className='confetti-piece';
+      el.style.left=Math.random()*100+'vw';
+      el.style.background=colors[Math.floor(Math.random()*colors.length)];
+      el.style.width=(Math.random()*8+6)+'px';el.style.height=(Math.random()*8+6)+'px';
+      el.style.borderRadius=Math.random()>.5?'50%':'2px';
+      el.style.animationDuration=(Math.random()*2+2)+'s';
+      document.body.appendChild(el);
+      setTimeout(()=>el.remove(),4500);
+    },i*35);
+  }
+}
+
+// ═══════════════════════════════════════════════
+// UTILS
+// ═══════════════════════════════════════════════
+function esc(s){const d=document.createElement('div');d.textContent=s;return d.innerHTML}
+function getInitials(name){const parts=name.trim().split(/\s+/);if(parts.length>=2)return(parts[0][0]+parts[1][0]).toUpperCase();return name.slice(0,2).toUpperCase()}
+
+// Enter key handlers
+document.getElementById('join-room').addEventListener('keyup',e=>{if(e.key==='Enter')document.getElementById('join-nick').focus()});
+document.getElementById('join-nick').addEventListener('keyup',e=>{if(e.key==='Enter')joinGame()});
+document.getElementById('admin-nick').addEventListener('keyup',e=>{if(e.key==='Enter')createGame()});
+</script>
+</body>
+</html>
