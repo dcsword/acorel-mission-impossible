@@ -1,0 +1,99 @@
+.podium-section {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 12px;
+  margin: 10px 0 20px;
+  width: 100%;
+  max-width: 500px;
+}
+
+.podium-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1;
+}
+
+.podium-avatar {
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.podium-name {
+  font-weight: 600;
+  font-size: .95rem;
+  margin-bottom: 2px;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.podium-pts {
+  font-size: .85rem;
+  color: var(--text-light);
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+
+.podium-bar {
+  width: 100%;
+  border-radius: 10px 10px 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.podium-bar span {
+  font-family: 'Fredoka', sans-serif;
+  font-size: 1.8rem;
+  font-weight: 700;
+  color: #fff;
+}
+
+.podium-medal {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 22px;
+}
+
+/* 1st place */
+.podium-1 .podium-avatar { width: 68px; height: 68px; font-size: 22px; background: #FFF8EC; color: #BA7517; border: 3px solid #FFD700; }
+.podium-1 .podium-bar { height: 140px; background: linear-gradient(180deg, #FFE9A0, #FFD700); }
+.podium-1 .podium-name { font-size: 1.1rem; }
+
+/* 2nd place */
+.podium-2 .podium-avatar { width: 56px; height: 56px; font-size: 18px; background: #F3F3F6; color: #666; border: 2.5px solid #C0C0C0; }
+.podium-2 .podium-bar { height: 100px; background: linear-gradient(180deg, #E8E8E8, #C0C0C0); }
+
+/* 3rd place */
+.podium-3 .podium-avatar { width: 52px; height: 52px; font-size: 17px; background: #F5EBE0; color: #854F0B; border: 2.5px solid #CD7F32; }
+.podium-3 .podium-bar { height: 72px; background: linear-gradient(180deg, #E8D5BF, #CD7F32); }
+
+.crown {
+  font-size: 2.2rem;
+  animation: crownBounce 1s ease infinite alternate;
+}
+
+@keyframes crownBounce {
+  from { transform: translateY(0) rotate(-5deg); }
+  to { transform: translateY(-8px) rotate(5deg); }
+}
+
+@media (max-width: 768px) {
+  .podium-section { gap: 8px; }
+  .podium-1 .podium-bar { height: 110px; }
+  .podium-2 .podium-bar { height: 80px; }
+  .podium-3 .podium-bar { height: 56px; }
+  .podium-1 .podium-avatar { width: 54px; height: 54px; font-size: 18px; }
+  .podium-2 .podium-avatar { width: 46px; height: 46px; font-size: 15px; }
+  .podium-3 .podium-avatar { width: 42px; height: 42px; font-size: 14px; }
+}

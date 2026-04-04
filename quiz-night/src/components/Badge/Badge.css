@@ -1,0 +1,13 @@
+.badge {
+  font-family: 'Fredoka', sans-serif;
+  font-size: .8rem;
+  font-weight: 600;
+  padding: 4px 14px;
+  border-radius: 20px;
+  text-transform: uppercase;
+  letter-spacing: .5px;
+}
+
+.badge-easy { background: var(--easy-bg); color: var(--easy); }
+.badge-medium { background: var(--medium-bg); color: var(--medium); }
+.badge-tricky { background: var(--tricky-bg); color: var(--tricky); }

@@ -1,0 +1,45 @@
+.timer-ring {
+  width: 100px;
+  height: 100px;
+  position: relative;
+  margin-bottom: 28px;
+}
+
+.timer-ring svg {
+  transform: rotate(-90deg);
+}
+
+.timer-ring .bg {
+  fill: none;
+  stroke: #F0EDF4;
+  stroke-width: 6;
+}
+
+.timer-ring .progress {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 6;
+  stroke-linecap: round;
+  transition: stroke-dashoffset .3s linear, stroke .3s;
+}
+
+.timer-ring .progress.warning { stroke: var(--medium); }
+.timer-ring .progress.danger { stroke: var(--wrong); }
+
+.timer-text {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-family: 'Fredoka', sans-serif;
+  font-size: 2rem;
+  font-weight: 700;
+}
+
+.timer-text.warning { color: var(--medium); }
+.timer-text.danger { color: var(--wrong); }
+
+@media (max-width: 768px) {
+  .timer-ring { width: 72px; height: 72px; margin-bottom: 14px; }
+  .timer-text { font-size: 1.5rem; }
+}

@@ -1,0 +1,83 @@
+.leaderboard-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  position: relative;
+}
+
+.lb-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-weight: 600;
+  transition: transform 1.2s cubic-bezier(.22,1,.36,1), background .4s ease, box-shadow 2s ease;
+  position: relative;
+}
+
+.lb-item.top1 { background: linear-gradient(135deg, #FFF8EC, #FFF0E0); }
+.lb-item.top2 { background: #F8F7FA; }
+.lb-item.top3 { background: #F8F7FA; }
+
+.lb-rank {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Fredoka', sans-serif;
+  font-size: .85rem;
+  font-weight: 700;
+  background: #F0EDF4;
+  color: var(--text-light);
+  flex-shrink: 0;
+}
+
+.lb-item.top1 .lb-rank { background: #FFD700; color: #fff; }
+.lb-item.top2 .lb-rank { background: #C0C0C0; color: #fff; }
+.lb-item.top3 .lb-rank { background: #CD7F32; color: #fff; }
+
+.lb-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: .95rem;
+}
+
+.lb-score {
+  font-family: 'Fredoka', sans-serif;
+  font-size: 1rem;
+  color: var(--primary);
+  font-weight: 700;
+  min-width: 36px;
+  text-align: right;
+}
+
+.lb-item.is-me { background: rgba(255,107,107,.08) !important; }
+
+.lb-item.rank-up { animation: glowGreen 2s ease; }
+.lb-item.rank-down { animation: glowRed 2s ease; }
+
+@keyframes glowGreen {
+  0% { box-shadow: 0 0 0 0 rgba(34,197,94,.4); }
+  50% { box-shadow: 0 0 12px 4px rgba(34,197,94,.15); }
+  100% { box-shadow: none; }
+}
+
+@keyframes glowRed {
+  0% { box-shadow: 0 0 0 0 rgba(239,68,68,.3); }
+  50% { box-shadow: 0 0 12px 4px rgba(239,68,68,.1); }
+  100% { box-shadow: none; }
+}
+
+@media (max-width: 768px) {
+  .leaderboard-list { flex-direction: row; flex-wrap: wrap; gap: 3px; }
+  .lb-item { padding: 5px 8px; font-size: .8rem; border-radius: 8px; }
+  .lb-rank { width: 20px; height: 20px; font-size: .7rem; }
+  .lb-name { font-size: .8rem; }
+  .lb-score { font-size: .85rem; min-width: 28px; }
+}
